@@ -1262,6 +1262,8 @@ short-summary: Update long term retention settings for a managed database.
 examples:
   - name: Set long term retention for a managed database.
     text: az sql midb ltr-policy set -g mygroup --mi myinstance -n mymanageddb --weekly-retention "P1W" --monthly-retention "P6M" --yearly-retention "P1Y" --week-of-year 26
+  - name: Set long term retention with unlocked time based immutability for a managed database.
+    text: az sql midb ltr-policy set -g mygroup --mi myinstance -n mymanageddb --weekly-retention "P1W" --make-backups-immutable true --tb-immutability-mode Unlocked --yes
 """
 
 helps['sql midb ltr-policy show'] = """
@@ -1311,6 +1313,40 @@ examples:
     text: az sql midb ltr-backup delete -l southeastasia --mi myinstance -d mymanageddb --name "3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000"
   - name: Delete long term retention backup for a managed database.
     text: az sql midb ltr-backup delete --backup-id '/subscriptions/6caa113c-794c-42f8-ab9d-878d8aa104dc/resourceGroups/mygroup/providers/Microsoft.Sql/locations/southeastasia/longTermRetentionManagedInstances/myinstance/longTermRetentionDatabases/mymanageddb/longTermRetentionManagedInstanceBackups/3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000'
+"""
+
+helps['sql midb ltr-backup lock-time-based-immutability'] = """
+type: command
+short-summary: Lock the time based immutability on a managed database long term retention backup. This cannot be reversed.
+examples:
+  - name: Lock time based immutability using a location scoped backup.
+    text: az sql midb ltr-backup lock-time-based-immutability -l southeastasia --mi myinstance -d mymanageddb -n "3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000"
+  - name: Lock time based immutability using a resource group scoped backup id.
+    text: az sql midb ltr-backup lock-time-based-immutability --backup-id '/subscriptions/6caa113c-794c-42f8-ab9d-878d8aa104dc/resourceGroups/mygroup/providers/Microsoft.Sql/locations/southeastasia/longTermRetentionManagedInstances/myinstance/longTermRetentionDatabases/mymanageddb/longTermRetentionManagedInstanceBackups/3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000'
+"""
+
+helps['sql midb ltr-backup remove-time-based-immutability'] = """
+type: command
+short-summary: Remove the time based immutability on a managed database long term retention backup.
+examples:
+  - name: Remove time based immutability from a backup.
+    text: az sql midb ltr-backup remove-time-based-immutability -g mygroup -l southeastasia --mi myinstance -d mymanageddb -n "3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000"
+"""
+
+helps['sql midb ltr-backup set-legal-hold-immutability'] = """
+type: command
+short-summary: Set legal hold immutability on a managed database long term retention backup.
+examples:
+  - name: Set legal hold on a backup.
+    text: az sql midb ltr-backup set-legal-hold-immutability -l southeastasia --mi myinstance -d mymanageddb -n "3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000"
+"""
+
+helps['sql midb ltr-backup remove-legal-hold-immutability'] = """
+type: command
+short-summary: Remove legal hold immutability from a managed database long term retention backup.
+examples:
+  - name: Remove legal hold from a backup.
+    text: az sql midb ltr-backup remove-legal-hold-immutability -l southeastasia --mi myinstance -d mymanageddb -n "3214b3fb-fba9-43e7-96a3-09e35ffcb336;132292152080000000"
 """
 
 helps['sql midb ltr-backup restore'] = """

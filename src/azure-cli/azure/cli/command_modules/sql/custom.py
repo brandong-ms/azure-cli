@@ -6261,6 +6261,9 @@ def update_long_term_retention_mi(
         monthly_retention=None,
         yearly_retention=None,
         week_of_year=None,
+        time_based_immutability=None,
+        time_based_immutability_mode=None,
+        yes=None,
         **kwargs):
     '''
     Updates long term retention for managed database
@@ -6271,6 +6274,27 @@ def update_long_term_retention_mi(
 
     if yearly_retention and not week_of_year:
         raise CLIError('Please specify week of year for yearly retention.')
+
+    if time_based_immutability and time_based_immutability.lower() == "true":
+        time_based_immutability = "Enabled"
+
+    if time_based_immutability and time_based_immutability.lower() == "false":
+        time_based_immutability = "Disabled"
+
+    if time_based_immutability_mode:
+        if not time_based_immutability or time_based_immutability.lower() != "enabled":
+            raise CLIError('Time-based immutability mode can only be set if time-based immutability is enabled.')
+        if time_based_immutability_mode.lower() not in ['unlocked', 'locked']:
+            raise CLIError('Invalid value for time-based immutability mode. '
+                           'Valid values are "unlocked" or "locked".')
+
+    if time_based_immutability and time_based_immutability.lower() == "enabled":
+        if not yes:
+            confirmation = prompt_y_n("""Immutable LTR backups can't be changed or deleted.
+            You'll be charged for LTR backups for the full retention period.
+            Do you want to proceed?""")
+            if not confirmation:
+                return
 
     # if an int is provided for retention, convert to ISO 8601 using days
     if (weekly_retention and _is_int(weekly_retention)):
@@ -6290,6 +6314,9 @@ def update_long_term_retention_mi(
     kwargs['yearly_retention'] = yearly_retention
 
     kwargs['week_of_year'] = week_of_year
+
+    kwargs['time_based_immutability'] = time_based_immutability
+    kwargs['time_based_immutability_mode'] = time_based_immutability_mode
 
     policy = client.begin_create_or_update(
         database_name=database_name,
@@ -6519,6 +6546,151 @@ def delete_long_term_retention_mi_backup(
         managed_instance_name=managed_instance_name,
         database_name=database_name,
         backup_name=backup_name)
+
+
+def _resolve_mi_ltr_backup(
+        location_name,
+        managed_instance_name,
+        database_name,
+        backup_name,
+        backup_id,
+        resource_group_name):
+    '''
+    Resolves the identity of a MI long term retention backup from either individual values or a backup id.
+    The backup id may be location scoped or resource group scoped.
+    '''
+
+    if backup_id:
+        resources_dict = _get_backup_id_resource_values(backup_id)
+        lowered = {key.lower(): value for key, value in resources_dict.items()}
+
+        location_name = lowered['locations']
+        managed_instance_name = lowered['longtermretentionmanagedinstances']
+        database_name = lowered['longtermretentiondatabases']
+        backup_name = lowered['longtermretentionmanagedinstancebackups']
+        resource_group_name = lowered.get('resourcegroups', resource_group_name)
+
+    if not (location_name and managed_instance_name and database_name and backup_name):
+        raise CLIError('Please specify --backup-id, or all of --location, --managed-instance, '
+                       '--database and --name.')
+
+    return location_name, managed_instance_name, database_name, backup_name, resource_group_name
+
+
+def _run_mi_ltr_backup_action(
+        cmd,
+        client,
+        action_class,
+        location_name,
+        managed_instance_name,
+        database_name,
+        backup_name,
+        backup_id,
+        resource_group_name):
+    '''
+    Runs an immutability action on a MI long term retention backup and returns the updated backup.
+    '''
+
+    (location_name, managed_instance_name, database_name,
+     backup_name, resource_group_name) = _resolve_mi_ltr_backup(
+         location_name, managed_instance_name, database_name, backup_name, backup_id, resource_group_name)
+
+    command_args = {
+        'location_name': location_name,
+        'managed_instance_name': managed_instance_name,
+        'database_name': database_name,
+        'backup_name': backup_name,
+    }
+    if resource_group_name:
+        command_args['resource_group'] = resource_group_name
+
+    action_class(cli_ctx=cmd.cli_ctx)(command_args=command_args)
+
+    if resource_group_name:
+        return client.get_by_resource_group(
+            resource_group_name=resource_group_name,
+            location_name=location_name,
+            managed_instance_name=managed_instance_name,
+            database_name=database_name,
+            backup_name=backup_name)
+
+    return client.get(
+        location_name=location_name,
+        managed_instance_name=managed_instance_name,
+        database_name=database_name,
+        backup_name=backup_name)
+
+
+def lock_time_based_immutability_mi_backup(
+        cmd,
+        client,
+        location_name=None,
+        managed_instance_name=None,
+        database_name=None,
+        backup_name=None,
+        backup_id=None,
+        resource_group_name=None):
+    '''
+    Locks time-based immutability for a MI long term retention backup.
+    '''
+    from .operations.mi_ltr_backup import LockTimeBasedImmutability
+    return _run_mi_ltr_backup_action(
+        cmd, client, LockTimeBasedImmutability, location_name, managed_instance_name,
+        database_name, backup_name, backup_id, resource_group_name)
+
+
+def remove_time_based_immutability_mi_backup(
+        cmd,
+        client,
+        location_name=None,
+        managed_instance_name=None,
+        database_name=None,
+        backup_name=None,
+        backup_id=None,
+        resource_group_name=None):
+    '''
+    Removes time-based immutability for a MI long term retention backup.
+    '''
+    from .operations.mi_ltr_backup import RemoveTimeBasedImmutability
+    return _run_mi_ltr_backup_action(
+        cmd, client, RemoveTimeBasedImmutability, location_name, managed_instance_name,
+        database_name, backup_name, backup_id, resource_group_name)
+
+
+def set_legal_hold_immutability_mi_backup(
+        cmd,
+        client,
+        location_name=None,
+        managed_instance_name=None,
+        database_name=None,
+        backup_name=None,
+        backup_id=None,
+        resource_group_name=None):
+    '''
+    Sets legal hold immutability for a MI long term retention backup.
+    '''
+    from .operations.mi_ltr_backup import SetLegalHoldImmutability
+    return _run_mi_ltr_backup_action(
+        cmd, client, SetLegalHoldImmutability, location_name, managed_instance_name,
+        database_name, backup_name, backup_id, resource_group_name)
+
+
+def remove_legal_hold_immutability_mi_backup(
+        cmd,
+        client,
+        location_name=None,
+        managed_instance_name=None,
+        database_name=None,
+        backup_name=None,
+        backup_id=None,
+        resource_group_name=None):
+    '''
+    Removes legal hold immutability for a MI long term retention backup.
+    '''
+    from .operations.mi_ltr_backup import RemoveLegalHoldImmutability
+    return _run_mi_ltr_backup_action(
+        cmd, client, RemoveLegalHoldImmutability, location_name, managed_instance_name,
+        database_name, backup_name, backup_id, resource_group_name)
 
 
 def restore_long_term_retention_mi_backup(
