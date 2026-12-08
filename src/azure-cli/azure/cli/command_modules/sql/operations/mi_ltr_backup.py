@@ -115,7 +115,7 @@ class _BackupAction(AAZCommand):
     def post_operations(self):
         pass
 
-    def _output(self, *args, **kwargs):
+    def _output(self, *_args, **_kwargs):
         return None
 
 
