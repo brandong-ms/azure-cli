@@ -35,9 +35,9 @@ class SqlMiLtrImmutabilityUnitTests(unittest.TestCase):
 
     def test_bool_values_are_mapped(self):
         call = self._set_policy(time_based_immutability='true', yes=True)
-        self.assertEqual(call.kwargs['parameters'].time_based_immutability, 'Enabled')
+        self.assertEqual(call.kwargs['parameters']['time_based_immutability'], 'Enabled')
         call = self._set_policy(time_based_immutability='false')
-        self.assertEqual(call.kwargs['parameters'].time_based_immutability, 'Disabled')
+        self.assertEqual(call.kwargs['parameters']['time_based_immutability'], 'Disabled')
 
     def test_resolve_backup_id_location_scoped(self):
         result = custom._resolve_mi_ltr_backup(None, None, None, None, LOCATION_ID, None)
