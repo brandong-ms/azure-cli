@@ -2896,8 +2896,25 @@ def load_arguments(self, _):
                 'weekly_retention',
                 'monthly_retention',
                 'yearly_retention',
-                'week_of_year'
+                'week_of_year',
+                'time_based_immutability',
+                'time_based_immutability_mode'
             ])
+
+        c.argument('time_based_immutability',
+                   options_list=['--make-backups-immutable', '--tb-immutability'],
+                   help='Whether to enable time based immutability on the LTR backups. '
+                   'Possible values are: \'True\', \'False\', \'Enabled\', \'Disabled\'.')
+
+        c.argument('time_based_immutability_mode',
+                   options_list=['--tb-immutability-mode'],
+                   help='The mode of time based immutability to be set on the LTR backups. '
+                   'Possible values are: \'Locked\', \'Unlocked\'. '
+                   'This is only valid if make-backups-immutable is enabled')
+
+        c.argument('yes',
+                   options_list=['--yes', '-y'],
+                   help='Do not prompt for confirmation.', action='store_true')
 
         c.argument('weekly_retention',
                    help='Retention for the weekly backup. '
@@ -2942,6 +2959,22 @@ def load_arguments(self, _):
                    help='The resource id of the backups. '
                    'Use \'az sql midb ltr-backup show\' or \'az sql midb ltr-backup list\' for backup id. '
                    'If provided, other arguments are not required. ')
+
+    with self.argument_context('sql midb ltr-backup lock-time-based-immutability') as c:
+        c.argument('resource_group_name', options_list=['--resource-group', '-g'], required=False,
+                   help='Name of resource group. Optional; if omitted, the location scoped backup is used.')
+
+    with self.argument_context('sql midb ltr-backup remove-time-based-immutability') as c:
+        c.argument('resource_group_name', options_list=['--resource-group', '-g'], required=False,
+                   help='Name of resource group. Optional; if omitted, the location scoped backup is used.')
+
+    with self.argument_context('sql midb ltr-backup set-legal-hold-immutability') as c:
+        c.argument('resource_group_name', options_list=['--resource-group', '-g'], required=False,
+                   help='Name of resource group. Optional; if omitted, the location scoped backup is used.')
+
+    with self.argument_context('sql midb ltr-backup remove-legal-hold-immutability') as c:
+        c.argument('resource_group_name', options_list=['--resource-group', '-g'], required=False,
+                   help='Name of resource group. Optional; if omitted, the location scoped backup is used.')
 
     with self.argument_context('sql midb ltr-backup list') as c:
         c.argument('database_name',
