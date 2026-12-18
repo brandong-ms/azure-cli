@@ -52,16 +52,25 @@ class SqlMiLtrImmutabilityUnitTests(unittest.TestCase):
             custom._resolve_mi_ltr_backup('eastus', None, None, None, None, None)
 
     def test_action_routes_by_resource_group(self):
-        action = mock.MagicMock()
         client = mock.MagicMock()
+        location_client = mock.MagicMock()
         cmd = mock.MagicMock()
-        custom._run_mi_ltr_backup_action(cmd, client, action, 'eastus', 'mi', 'db', 'b', None, None)
-        self.assertNotIn('resource_group', action.return_value.call_args.kwargs['command_args'])
-        client.get.assert_called_once()
+        target = 'azure.cli.command_modules.sql.custom.get_sql_managed_instance_long_term_retention_backups_operations'
+        with mock.patch(target, return_value=location_client):
+            result = custom._run_mi_ltr_backup_action(
+                cmd, client, 'lock_time_based_immutability', 'eastus', 'mi', 'db', 'b', None, None)
+            location_client.begin_lock_time_based_immutability.assert_called_once_with(
+                location_name='eastus', managed_instance_name='mi', database_name='db', backup_name='b')
+            client.begin_lock_time_based_immutability_by_resource_group.assert_not_called()
+            self.assertIs(result, location_client.begin_lock_time_based_immutability.return_value.result.return_value)
 
-        custom._run_mi_ltr_backup_action(cmd, client, action, 'eastus', 'mi', 'db', 'b', None, 'rg')
-        self.assertEqual(action.return_value.call_args.kwargs['command_args']['resource_group'], 'rg')
-        client.get_by_resource_group.assert_called_once()
+            location_client.reset_mock()
+            custom._run_mi_ltr_backup_action(
+                cmd, client, 'set_legal_hold_immutability', 'eastus', 'mi', 'db', 'b', None, 'rg')
+            client.begin_set_legal_hold_immutability_by_resource_group.assert_called_once_with(
+                resource_group_name='rg', location_name='eastus', managed_instance_name='mi',
+                database_name='db', backup_name='b')
+            location_client.begin_set_legal_hold_immutability.assert_not_called()
 
 
 if __name__ == '__main__':

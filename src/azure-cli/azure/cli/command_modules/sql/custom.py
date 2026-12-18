@@ -103,6 +103,7 @@ from ._util import (
     get_sql_elastic_pools_operations,
     get_sql_databases_operations,
     get_sql_deleted_servers_operations,
+    get_sql_managed_instance_long_term_retention_backups_operations,
 )
 
 
@@ -6580,7 +6581,7 @@ def _resolve_mi_ltr_backup(
 def _run_mi_ltr_backup_action(
         cmd,
         client,
-        action_class,
+        action_name,
         location_name,
         managed_instance_name,
         database_name,
@@ -6589,36 +6590,27 @@ def _run_mi_ltr_backup_action(
         resource_group_name):
     '''
     Runs an immutability action on a MI long term retention backup and returns the updated backup.
+    Resource group scoped backups use the long_term_retention_managed_instance_backups operation group
+    (<action>_by_resource_group); location scoped backups use managed_instance_long_term_retention_backups.
     '''
 
     (location_name, managed_instance_name, database_name,
      backup_name, resource_group_name) = _resolve_mi_ltr_backup(
          location_name, managed_instance_name, database_name, backup_name, backup_id, resource_group_name)
 
-    command_args = {
+    args = {
         'location_name': location_name,
         'managed_instance_name': managed_instance_name,
         'database_name': database_name,
         'backup_name': backup_name,
     }
-    if resource_group_name:
-        command_args['resource_group'] = resource_group_name
-
-    action_class(cli_ctx=cmd.cli_ctx)(command_args=command_args)
 
     if resource_group_name:
-        return client.get_by_resource_group(
-            resource_group_name=resource_group_name,
-            location_name=location_name,
-            managed_instance_name=managed_instance_name,
-            database_name=database_name,
-            backup_name=backup_name)
+        method = getattr(client, 'begin_{}_by_resource_group'.format(action_name))
+        return method(resource_group_name=resource_group_name, **args).result()
 
-    return client.get(
-        location_name=location_name,
-        managed_instance_name=managed_instance_name,
-        database_name=database_name,
-        backup_name=backup_name)
+    location_client = get_sql_managed_instance_long_term_retention_backups_operations(cmd.cli_ctx, None)
+    return getattr(location_client, 'begin_{}'.format(action_name))(**args).result()
 
 
 def lock_time_based_immutability_mi_backup(
@@ -6633,9 +6625,8 @@ def lock_time_based_immutability_mi_backup(
     '''
     Locks time-based immutability for a MI long term retention backup.
     '''
-    from .operations.mi_ltr_backup import LockTimeBasedImmutability
     return _run_mi_ltr_backup_action(
-        cmd, client, LockTimeBasedImmutability, location_name, managed_instance_name,
+        cmd, client, 'lock_time_based_immutability', location_name, managed_instance_name,
         database_name, backup_name, backup_id, resource_group_name)
 
 
@@ -6651,9 +6642,8 @@ def remove_time_based_immutability_mi_backup(
     '''
     Removes time-based immutability for a MI long term retention backup.
     '''
-    from .operations.mi_ltr_backup import RemoveTimeBasedImmutability
     return _run_mi_ltr_backup_action(
-        cmd, client, RemoveTimeBasedImmutability, location_name, managed_instance_name,
+        cmd, client, 'remove_time_based_immutability', location_name, managed_instance_name,
         database_name, backup_name, backup_id, resource_group_name)
 
 
@@ -6669,9 +6659,8 @@ def set_legal_hold_immutability_mi_backup(
     '''
     Sets legal hold immutability for a MI long term retention backup.
     '''
-    from .operations.mi_ltr_backup import SetLegalHoldImmutability
     return _run_mi_ltr_backup_action(
-        cmd, client, SetLegalHoldImmutability, location_name, managed_instance_name,
+        cmd, client, 'set_legal_hold_immutability', location_name, managed_instance_name,
         database_name, backup_name, backup_id, resource_group_name)
 
 
@@ -6687,9 +6676,8 @@ def remove_legal_hold_immutability_mi_backup(
     '''
     Removes legal hold immutability for a MI long term retention backup.
     '''
-    from .operations.mi_ltr_backup import RemoveLegalHoldImmutability
     return _run_mi_ltr_backup_action(
-        cmd, client, RemoveLegalHoldImmutability, location_name, managed_instance_name,
+        cmd, client, 'remove_legal_hold_immutability', location_name, managed_instance_name,
         database_name, backup_name, backup_id, resource_group_name)
 
 
